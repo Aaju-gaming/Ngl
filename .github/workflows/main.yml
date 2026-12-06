@@ -22,13 +22,20 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
 
+      - name: Unzip any uploaded zip
+        run: |
+          for z in $(find . -maxdepth 2 -name '*.zip' -not -path './.git/*'); do
+            echo "Unzipping $z"
+            unzip -oq "$z"
+          done
+
       - name: Find the project folder
         run: |
           echo "Files in repo:"
           find . -not -path './.git/*' -maxdepth 3 | sort | head -60
           F=$(find . -name settings.gradle -not -path './.git/*' | head -1)
           if [ -z "$F" ]; then
-            echo "::error::settings.gradle not found anywhere in the repo. Upload settings.gradle, build.gradle, gradle.properties and the src folder."
+            echo "::error::settings.gradle not found. Upload npcarmy-github-v0.3.1.zip (as a zip) to the repo."
             exit 1
           fi
           DIR=$(dirname "$F")
