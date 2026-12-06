@@ -22,12 +22,26 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 25 }
 
+      - name: Find the project folder
+        run: |
+          echo "Files in repo:"
+          find . -not -path './.git/*' -maxdepth 3 | sort | head -60
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -1)
+          if [ -z "$F" ]; then
+            echo "::error::settings.gradle not found anywhere in the repo. Upload settings.gradle, build.gradle, gradle.properties and the src folder."
+            exit 1
+          fi
+          DIR=$(dirname "$F")
+          echo "Project folder: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          if [ ! -d "$DIR/src" ]; then echo "::error::No src folder next to settings.gradle"; exit 1; fi
+
       - name: Resolve latest Fabric Loader + Fabric API
+        working-directory: ${{ env.PROJECT_DIR }}
         env:
           INPUT_MC: ${{ github.event.inputs.minecraft_version }}
         run: |
           set -e
-          ls -la
           touch gradle.properties
           if [ -n "$INPUT_MC" ]; then
             sed -i '/^minecraft_version=/d' gradle.properties
@@ -56,16 +70,17 @@ jobs:
         with: { gradle-version: '9.4.0' }
 
       - name: Build
+        working-directory: ${{ env.PROJECT_DIR }}
         run: gradle build --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
           name: npcarmy-jar
-          path: build/libs/*.jar
+          path: ${{ env.PROJECT_DIR }}/build/libs/*.jar
           if-no-files-found: error
 
       - name: Attach jar to Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: build/libs/*.jar
+          files: ${{ env.PROJECT_DIR }}/build/libs/*.jar
